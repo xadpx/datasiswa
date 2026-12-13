@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Data Orang Tua Siswa</title>
+<style>
+  :root{--ink:#1c2b33;--muted:#5d6b73;--bg:#f3f6f5;--card:#fff;--line:#d5dedb;--green:#1d6b57;--amber:#b7791f;--red:#b3261e}
+  @media (prefers-color-scheme:dark){:root{--ink:#e6eeeb;--muted:#9aa9a3;--bg:#121a1a;--card:#1b2625;--line:#33433f;--green:#4fb99a;--amber:#e0a84a;--red:#f2877f}}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+  main{max-width:480px;margin:0 auto;padding:24px 16px 48px}
+  h1{font-size:1.4rem;margin:0 0 4px}
+  p.sub{margin:0 0 20px;color:var(--muted)}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px;margin-bottom:16px}
+  label{display:block;font-weight:600;margin-bottom:6px}
+  input,select{width:100%;padding:11px 12px;font:inherit;color:inherit;background:transparent;border:1px solid var(--line);border-radius:8px}
+  input:focus-visible,select:focus-visible,button:focus-visible{outline:2px solid var(--green);outline-offset:2px}
+  input[readonly]{border-color:transparent;padding-left:0;font-weight:500}
+  .row{display:flex;gap:8px;align-items:center}
+  .row input{flex:1}
+  select option{color:#000}
+  .field input+input,.field select+input{margin-top:8px}
+  .field{margin-bottom:14px}
+  .field:last-child{margin-bottom:0}
+  button{font:inherit;cursor:pointer;border-radius:8px;border:1px solid var(--green);background:transparent;color:var(--green);padding:9px 14px;font-weight:600}
+  button.main{width:100%;background:var(--green);color:#fff;padding:13px}
+  button:disabled{opacity:.5;cursor:default}
+  .edited input{border-color:var(--amber)}
+  .tag{font-size:.8rem;color:var(--amber);margin-top:4px;display:none}
+  .edited .tag{display:block}
+  .msg{padding:12px;border-radius:8px;margin-bottom:16px}
+  .msg.err{color:var(--red);border:1px solid var(--red)}
+  .msg.ok{color:var(--green);border:1px solid var(--green)}
+  h2{font-size:1rem;margin:0 0 12px}
+  [hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+  <h1>Data Orang Tua Siswa</h1>
+  <p class="sub">Cek data anak Anda, perbaiki jika ada yang salah, lalu isi pekerjaan orang tua.</p>
+
+  <div id="msg" class="msg" hidden></div>
+
+  <section id="stepKode" class="card">
+    <label for="kode">Nomor absen</label>
+    <div class="row">
+      <input id="kode" autocomplete="off" placeholder="Contoh: 7" inputmode="numeric">
+      <button id="btnCari" type="button">Cari</button>
+    </div>
+  </section>
+
+  <form id="form" hidden>
+    <section class="card">
+      <h2>Data anak</h2>
+      <div class="field" id="f-nama">
+        <label for="nama">Nama siswa</label>
+        <div class="row"><input id="nama" readonly><button type="button" data-edit="nama">Perbaiki</button></div>
+        <div class="tag">Diperbaiki</div>
+      </div>
+      <div class="field" id="f-tempat">
+        <label for="tempat">Tempat lahir</label>
+        <div class="row"><input id="tempat" readonly><button type="button" data-edit="tempat">Perbaiki</button></div>
+        <div class="tag">Diperbaiki</div>
+      </div>
+      <div class="field" id="f-tanggal">
+        <label for="tanggal">Tanggal lahir</label>
+        <div class="row"><input id="tanggal" readonly><button type="button" data-edit="tanggal">Perbaiki</button></div>
+        <div class="tag">Diperbaiki</div>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>Data orang tua</h2>
+      <div class="field" id="f-namaAyah">
+        <label for="namaAyah">Nama ayah</label>
+        <div class="row"><input id="namaAyah" readonly><button type="button" data-edit="namaAyah">Perbaiki</button></div>
+        <div class="tag">Diperbaiki</div>
+      </div>
+      <div class="field">
+        <label for="ayah">Pekerjaan ayah</label>
+        <select id="ayah" required></select>
+        <input id="ayah_x" hidden placeholder="Sebutkan pekerjaan">
+      </div>
+      <div class="field" id="f-namaIbu">
+        <label for="namaIbu">Nama ibu</label>
+        <div class="row"><input id="namaIbu" readonly><button type="button" data-edit="namaIbu">Perbaiki</button></div>
+        <div class="tag">Diperbaiki</div>
+      </div>
+      <div class="field">
+        <label for="ibu">Pekerjaan ibu</label>
+        <select id="ibu" required></select>
+        <input id="ibu_x" hidden placeholder="Sebutkan pekerjaan">
+      </div>
+    </section>
+
+    <button id="btnKirim" class="main" type="submit">Simpan</button>
+  </form>
+</main>
+
+<script>
+// Ganti dengan URL Web App dari Apps Script (Deploy > New deployment > Web app)
+const API = 'https://script.google.com/macros/s/GANTI_DENGAN_ID_ANDA/exec';
+
+const $ = id => document.getElementById(id);
+const fields = ['nama', 'tempat', 'tanggal', 'namaAyah', 'namaIbu'];
+const JOBS = ['Tidak bekerja','Nelayan','Petani','Peternak','PNS/TNI/Polri','Karyawan Swasta','Pedagang Kecil','Pedagang Besar','Wiraswasta','Wirausaha','Buruh','Pensiunan','Tenaga Kerja Indonesia','Karyawan BUMN','Aparatur Sipil Negara','Tidak dapat diterapkan','Sudah Meninggal','Lainnya'];
+let kode = '', original = {};
+
+['ayah','ibu'].forEach(id => {
+  $(id).innerHTML = '<option value="">Pilih pekerjaan</option>' + JOBS.map(j => `<option>${j}</option>`).join('');
+  $(id).onchange = () => { $(id + '_x').hidden = $(id).value !== 'Lainnya'; };
+});
+function setJob(id, val) {
+  const el = $(id), x = $(id + '_x');
+  const m = JOBS.find(j => j.toLowerCase() === (val || '').toLowerCase());
+  if (m) { el.value = m; x.value = ''; }
+  else if (val) { el.value = 'Lainnya'; x.value = val; }
+  else { el.value = ''; x.value = ''; }
+  x.hidden = el.value !== 'Lainnya';
+}
+function getJob(id) {
+  return $(id).value === 'Lainnya' ? $(id + '_x').value.trim() : $(id).value;
+}
+
+function show(text, type) {
+  const m = $('msg');
+  m.textContent = text; m.className = 'msg ' + type; m.hidden = !text;
+  if (text) m.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+}
+
+$('btnCari').onclick = async () => {
+  kode = $('kode').value.trim();
+  if (!kode) return show('Isi nomor absen dulu.', 'err');
+  $('btnCari').disabled = true; show('', '');
+  try {
+    const r = await (await fetch(API + '?kode=' + encodeURIComponent(kode))).json();
+    if (!r.ok) throw new Error(r.error);
+    original = r.data;
+    fields.forEach(f => { $(f).value = original[f]; $(f).readOnly = true; $('f-' + f).classList.remove('edited'); });
+    setJob('ayah', original.ayah);
+    setJob('ibu', original.ibu);
+    $('stepKode').hidden = true; $('form').hidden = false;
+  } catch (e) {
+    show(e.message === 'Nomor absen tidak ditemukan' ? 'Nomor absen tidak ditemukan. Periksa lagi.' : 'Gagal memuat data. Coba lagi.', 'err');
+  }
+  $('btnCari').disabled = false;
+};
+
+document.querySelectorAll('[data-edit]').forEach(b => {
+  b.onclick = () => {
+    const f = b.dataset.edit, el = $(f);
+    el.readOnly = false; el.focus();
+    $('f-' + f).classList.add('edited');
+    b.hidden = true;
+  };
+});
+
+$('form').onsubmit = async e => {
+  e.preventDefault();
+  const body = { kode, ayah: getJob('ayah'), ibu: getJob('ibu') };
+  fields.forEach(f => body[f] = $(f).value.trim());
+  if (['nama', 'tempat', 'tanggal'].some(f => !body[f])) return show('Nama, tempat, dan tanggal lahir anak tidak boleh kosong.', 'err');
+  if (!body.ayah || !body.ibu) return show('Sebutkan pekerjaan ayah dan ibu.', 'err');
+  $('btnKirim').disabled = true; show('', '');
+  try {
+    // text/plain menghindari preflight CORS pada Apps Script
+    const r = await (await fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify(body) })).json();
+    if (!r.ok) throw new Error(r.error);
+    $('form').hidden = true;
+    show('Terima kasih, data sudah tersimpan. Anda boleh menutup halaman ini.', 'ok');
+  } catch (err) {
+    show('Gagal menyimpan. Coba lagi.', 'err');
+    $('btnKirim').disabled = false;
+  }
+};
+</script>
+</body>
+</html>
