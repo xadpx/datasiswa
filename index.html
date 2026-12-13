@@ -42,6 +42,9 @@
   button:disabled{opacity:.6;cursor:default}
   .msg{padding:12px;border-radius:8px;margin-bottom:16px;border:1px solid}
   .msg.err{color:var(--red)} .msg.ok{color:var(--green)}
+  .hasil{margin-top:6px}
+  .hasil button{display:block;width:100%;text-align:left;margin-top:8px;background:var(--soft);border-color:transparent;color:var(--ink);font-weight:500;overflow-wrap:anywhere}
+  .info{color:var(--muted);font-size:.92rem;margin:10px 0 0}
   .wait{display:none;margin:10px 0 0;color:var(--muted);font-size:.92rem}
   .wait.on{display:block}
   .spin{display:inline-block;width:1em;height:1em;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:s .7s linear infinite;vertical-align:-2px;margin-right:8px}
@@ -58,15 +61,14 @@
   <div id="msg" class="msg" role="status" hidden></div>
 
   <section id="stepKode" class="card">
-    <label for="kode">Nomor absen</label>
-    <div class="row">
-      <input id="kode" autocomplete="off" inputmode="numeric" placeholder="Contoh: 7">
-      <button id="btnCari" class="solid" type="button">Cari</button>
-    </div>
-    <p id="wait" class="wait" role="status"><span class="spin"></span>Mohon menunggu, data sedang dicari. Ini bisa memakan beberapa detik.</p>
+    <label for="q">Nama siswa</label>
+    <input id="q" autocomplete="off" placeholder="Ketik nama anak, contoh: Putu">
+    <div id="hasil" class="hasil"></div>
+    <p id="wait" class="wait" role="status"><span class="spin"></span><span id="waitTxt">Mohon menunggu…</span></p>
   </section>
 
   <form id="form" hidden>
+    <button type="button" id="btnGanti" class="plain" style="margin:0 0 14px">← Pilih nama lain</button>
     <p class="hint"><span><i style="background:var(--soft)"></i>Data dari sekolah</span><span><i style="background:var(--card)"></i>Isian Anda</span></p>
 
     <section class="card">
@@ -175,13 +177,56 @@ function getJob(id) {
   return $(id).value === 'Lainnya' ? $(id + '_x').value.trim() : $(id).value;
 }
 
-/* ---------- cari nomor absen ---------- */
-async function cari() {
-  kode = $('kode').value.trim();
-  if (!kode) return show('Isi nomor absen dulu.', 'err');
-  const btn = $('btnCari');
-  btn.disabled = true; btn.innerHTML = '<span class="spin"></span>Mencari';
-  $('kode').disabled = true; $('wait').classList.add('on'); show('', '');
+/* ---------- cari nama siswa ---------- */
+let timer = null, seq = 0;
+function setWait(on, txt) {
+  $('wait').classList.toggle('on', on);
+  if (txt) $('waitTxt').textContent = txt;
+}
+
+$('q').addEventListener('input', () => {
+  clearTimeout(timer); seq++; show('', '');
+  const q = $('q').value.trim();
+  $('hasil').innerHTML = '';
+  if (q.replace(/\s/g, '').length < 2) return setWait(false);
+  setWait(true, 'Mencari nama, mohon menunggu…');
+  timer = setTimeout(() => cariNama(q), 350);
+});
+
+async function cariNama(q) {
+  const my = ++seq;
+  try {
+    const r = await (await fetch(API + '?q=' + encodeURIComponent(q))).json();
+    if (my !== seq) return;
+    setWait(false);
+    if (!r.ok) throw new Error(r.error);
+    const h = $('hasil');
+    if (!r.list.length) { h.innerHTML = '<p class="info">Nama tidak ditemukan. Coba ketik kata lain, misalnya nama depan atau nama belakang.</p>'; return; }
+    const count = {};
+    r.list.forEach(x => count[x.nama] = (count[x.nama] || 0) + 1);
+    h.innerHTML = '';
+    r.list.forEach(x => {
+      const b = document.createElement('button');
+      b.type = 'button'; b.dataset.kode = x.kode;
+      b.textContent = count[x.nama] > 1 ? x.nama + ' (no. absen ' + x.kode + ')' : x.nama;
+      h.appendChild(b);
+    });
+  } catch (err) {
+    if (my !== seq) return;
+    setWait(false);
+    show('Gagal mencari. Periksa koneksi lalu coba lagi.', 'err');
+  }
+}
+
+$('hasil').addEventListener('click', e => {
+  const b = e.target.closest('button[data-kode]');
+  if (b) muat(b.dataset.kode);
+});
+
+async function muat(k) {
+  kode = k; seq++;
+  $('q').disabled = true; $('hasil').innerHTML = '';
+  setWait(true, 'Mengambil data, mohon menunggu…'); show('', '');
   try {
     const r = await (await fetch(API + '?kode=' + encodeURIComponent(kode))).json();
     if (!r.ok) throw new Error(r.error);
@@ -195,13 +240,15 @@ async function cari() {
     setJob('ibu', original.ibu);
     $('stepKode').hidden = true; $('form').hidden = false; fitAll();
   } catch (err) {
-    show(err.message === 'Nomor absen tidak ditemukan' ? 'Nomor absen tidak ditemukan. Periksa lagi.' : 'Gagal memuat data. Periksa koneksi lalu coba lagi.', 'err');
+    show('Gagal mengambil data. Periksa koneksi lalu coba lagi.', 'err');
   }
-  btn.disabled = false; btn.textContent = 'Cari';
-  $('kode').disabled = false; $('wait').classList.remove('on');
+  $('q').disabled = false; setWait(false);
 }
-$('btnCari').onclick = cari;
-$('kode').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); cari(); } });
+
+$('btnGanti').onclick = () => {
+  $('form').hidden = true; $('stepKode').hidden = false;
+  $('q').value = ''; $('hasil').innerHTML = ''; show('', ''); $('q').focus();
+};
 
 /* ---------- kirim ---------- */
 $('form').onsubmit = async e => {
