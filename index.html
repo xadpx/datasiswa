@@ -62,9 +62,9 @@
 
   <section id="stepKode" class="card">
     <label for="q">Nama siswa</label>
-    <input id="q" autocomplete="off" placeholder="Ketik nama anak, contoh: Putu">
+    <input id="q" autocomplete="off" placeholder="Ketik minimal 5 huruf nama anak">
     <div id="hasil" class="hasil"></div>
-    <p id="wait" class="wait" role="status"><span class="spin"></span><span id="waitTxt">Mohon menunggu…</span></p>
+    <p id="wait" class="wait" role="status"><span class="spin"></span><span id="waitTxt">Mencari data</span></p>
   </section>
 
   <form id="form" hidden>
@@ -188,8 +188,8 @@ $('q').addEventListener('input', () => {
   clearTimeout(timer); seq++; show('', '');
   const q = $('q').value.trim();
   $('hasil').innerHTML = '';
-  if (q.replace(/\s/g, '').length < 2) return setWait(false);
-  setWait(true, 'Mencari nama, mohon menunggu…');
+  if (q.replace(/\s/g, '').length < 5) return setWait(false);
+  setWait(true, 'Mencari data');
   timer = setTimeout(() => cariNama(q), 350);
 });
 
@@ -226,7 +226,7 @@ $('hasil').addEventListener('click', e => {
 async function muat(k) {
   kode = k; seq++;
   $('q').disabled = true; $('hasil').innerHTML = '';
-  setWait(true, 'Mengambil data, mohon menunggu…'); show('', '');
+  setWait(true, 'Mengambil data'); show('', '');
   try {
     const r = await (await fetch(API + '?kode=' + encodeURIComponent(kode))).json();
     if (!r.ok) throw new Error(r.error);
